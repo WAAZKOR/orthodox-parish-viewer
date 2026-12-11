@@ -85,10 +85,10 @@ style:"https://tiles.openfreemap.org/styles/liberty",
 center:[-95,40], zoom:4
 });
 map.addControl(new maplibregl.NavigationControl());
-const attrCtl = new maplibregl.AttributionControl({compact:false});
-map.addControl(attrCtl);
-attrCtl.addAttribution('Parish data: <a href="https://assemblyofbishops.org" target="_blank" rel="noopener">Assembly of Canonical Orthodox Bishops of the United States of America</a>');
-attrCtl.addAttribution('Built by <a href="mailto:ckorsikas@gmail.com">Chris Korsikas</a> — Third Way Geospatial');
+map.addControl(new maplibregl.AttributionControl({compact:false,
+customAttribution:[
+'Parish data: <a href="https://assemblyofbishops.org" target="_blank" rel="noopener">Assembly of Canonical Orthodox Bishops of the United States of America</a>',
+'Built by <a href="mailto:ckorsikas@gmail.com">Chris Korsikas</a> — Third Way Geospatial']}));
 map.on("error", e => console.warn("[pf] MAP ERROR:", (e&&e.error&&(e.error.message||e.error))||e));
 
 const jurFilter = ()=>["in",["get","jurisdiction"],["literal",Array.from(visibleJur)]];

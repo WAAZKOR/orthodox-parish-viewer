@@ -1,0 +1,13 @@
+# regenerable build intermediates — never commit
+*.mbtiles
+isochrones.geojson
+drivetime.geojson
+anyparish.geojson
+drivetime.geojson~
+go-pmtiles_*
+*.tar.gz
+rebuild_orchestrator.log
+__pycache__/
+
+# committed: index.html, *.pmtiles, parishes.geojson, iso/,
+#           build.sh, rebuild_all.sh, rebuild_dissolves.sql, split_isos.py

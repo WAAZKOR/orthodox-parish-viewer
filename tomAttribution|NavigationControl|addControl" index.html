@@ -1,0 +1,22 @@
+[33mcommit b554b057314fb353eefd15b29fbba4593bdfb731[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m)[m
+Author: WAAZKOR <ckorsikas@gmail.com>
+Date:   Fri Dec 11 10:48:09 2026 -0500
+
+    Single compact attribution control via constructor
+
+[1mdiff --git a/index.html b/index.html[m
+[1mindex 77d6cea..b58fcd2 100644[m
+[1m--- a/index.html[m
+[1m+++ b/index.html[m
+[36m@@ -42,9 +42,10 @@[m [mhtml,body{margin:0;height:100%;font-family:sans-serif}[m
+ <div id="legend"></div>[m
+ <div class="tools" id="tools"></div>[m
+ <div style="margin-top:10px;padding-top:8px;border-top:1px solid #ccc;font-size:10px;color:#666;line-height:1.5">[m
+[31m-Built by <strong>Chris Korsikas</strong> — Third Way Geospatial<br/>[m
+ Parish data: <a href="https://assemblyofbishops.org" target="_blank" rel="noopener" style="color:#3949ab">Assembly of Canonical Orthodox Bishops of the United States of America</a><br/>[m
+ Not affiliated with or endorsed by the Assembly. Contact data may be outdated — verify with the parish.[m
+[32m+[m[32m<a id="suggest-edit" href="FORM_URL_HERE" target="_blank" rel="noopener"[m
+[32m+[m[32m   style="display:inline-block;margin-top:6px;padding:4px 10px;border:1px solid #6d4aff;border-radius:4px;background:#6d4aff;color:#fff;font-size:11px;cursor:pointer;text-decoration:none">Suggest an edit</a>[m
+ </div>[m
+ </div>[m
+ </div>[m

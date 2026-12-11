@@ -104,6 +104,11 @@ const jurColor  = ()=>["match",["get","jurisdiction"]].concat(Object.entries(COL
 
 map.on("load", () => {
 console.log("[pf] map loaded");
+setTimeout(()=>{
+const btn=document.querySelector(".maplibregl-ctrl-attrib-button");
+const lnk=document.querySelector(".maplibregl-ctrl-attrib a");
+if(btn && lnk && lnk.offsetParent!==null) btn.click();
+},400);
 map.addSource("any-src",{type:"vector",url:"pmtiles://anyparish.pmtiles"});
 map.addSource("drive-src",{type:"vector",url:"pmtiles://drivetime.pmtiles"});
 map.addSource("iso-src",{type:"geojson",data:{type:"FeatureCollection",features:[]}});

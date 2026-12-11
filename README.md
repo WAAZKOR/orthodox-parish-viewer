@@ -8,6 +8,15 @@ showing drivetime accessibility: how far you can travel from any parish in
 - Click any parish for its address, phone, website, and personal drivetime rings
 - Filter by jurisdiction; toggle the any-parish coverage layer
 
+## Credits
+
+Built by **Chris Korsikas** — [Third Way Geospatial](mailto:ckorsikas@gmail.com).
+
+Parish data used with gratitude to the **Assembly of Canonical Orthodox
+Bishops of the United States of America** (public directory, snapshot
+October 2026, with corrections). This project is independent and not
+affiliated with, sponsored by, or endorsed by the Assembly.
+
 ## Data sources
 
 - Parish data: the public directories of the Assembly of Canonical Orthodox

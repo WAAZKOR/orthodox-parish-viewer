@@ -41,6 +41,11 @@ html,body{margin:0;height:100%;font-family:sans-serif}
 <div style="font-size:11px;color:#555">green=15 · yellow=30 · orange=60 · red=90 min</div></div>
 <div id="legend"></div>
 <div class="tools" id="tools"></div>
+<div style="margin-top:10px;padding-top:8px;border-top:1px solid #ccc;font-size:10px;color:#666;line-height:1.5">
+Built by <strong>Chris Korsikas</strong> — Third Way Geospatial<br/>
+Parish data: <a href="https://assemblyofbishops.org" target="_blank" rel="noopener" style="color:#3949ab">Assembly of Canonical Orthodox Bishops of the United States of America</a><br/>
+Not affiliated with or endorsed by the Assembly. Contact data may be outdated — verify with the parish.
+</div>
 </div>
 </div>
 <script>
@@ -80,6 +85,10 @@ style:"https://tiles.openfreemap.org/styles/liberty",
 center:[-95,40], zoom:4
 });
 map.addControl(new maplibregl.NavigationControl());
+const attrCtl = new maplibregl.AttributionControl({compact:false});
+map.addControl(attrCtl);
+attrCtl.addAttribution('Parish data: <a href="https://assemblyofbishops.org" target="_blank" rel="noopener">Assembly of Canonical Orthodox Bishops of the United States of America</a>');
+attrCtl.addAttribution('Built by <a href="mailto:ckorsikas@gmail.com">Chris Korsikas</a> — Third Way Geospatial');
 map.on("error", e => console.warn("[pf] MAP ERROR:", (e&&e.error&&(e.error.message||e.error))||e));
 
 const jurFilter = ()=>["in",["get","jurisdiction"],["literal",Array.from(visibleJur)]];

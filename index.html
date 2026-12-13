@@ -34,9 +34,7 @@ html,body{margin:0;height:100%;font-family:sans-serif}
 <span id="panel-arrow" style="font-size:16px;font-weight:bold">&#9662;</span>
 </div>
 <div id="panel-body">
-<div class="bands" id="bands">
-<button data-s="900">15 min</button><button data-s="1800">30 min</button><button data-s="3600">60 min</button><button data-s="5400" class="active">90 min</button>
-</div>
+<div style="font-size:11px;color:#555;margin-bottom:6px">Expand a jurisdiction below to toggle its parish points and 15/30/60/90-min coverage.</div>
 <div id="focus"><span id="focus-label"></span><button id="clear-focus">close</button>
 <div style="font-size:11px;color:#555">green=15 · yellow=30 · orange=60 · red=90 min</div></div>
 <div id="legend"></div>
@@ -72,9 +70,10 @@ const COLORS = {};
 JURISDICTIONS.forEach((j,i)=>COLORS[j]=PALETTE[i%PALETTE.length]);
 
 // STATE: Any Jurisdiction ON, all specific jurisdictions OFF at load
-let band = 5400;
-let showAny = true;
-let visibleJur = new Set();
+let pointsOn = new Set(JURISDICTIONS);
+let jurBands = {};
+JURISDICTIONS.forEach(j=>jurBands[j]=new Set());
+let anyBands = new Set([5400]);
 
 const proto = new pmtiles.Protocol();
 maplibregl.addProtocol("pmtiles", proto.tile);
@@ -91,16 +90,37 @@ attributionControl:{compact:true, customAttribution:[
 map.addControl(new maplibregl.NavigationControl());
 map.on("error", e => console.warn("[pf] MAP ERROR:", (e&&e.error&&(e.error.message||e.error))||e));
 
-const jurFilter = ()=>["in",["get","jurisdiction"],["literal",Array.from(visibleJur)]];
-function setAny(on){
-showAny = on;
-const v = on?"visible":"none";
-map.setLayoutProperty("any-fill","visibility",v);
-map.setLayoutProperty("any-line","visibility",v);
-const row = document.getElementById("any-row");
-if(row) row.style.opacity = on?"1":"0.35";
+const noMatch = ()=>["==",["get","seconds"],-1];
+const anyFilter = ()=> anyBands.size ? ["in",["get","seconds"],["literal",Array.from(anyBands)]] : noMatch();
+function driveFilter(){
+const parts=[];
+JURISDICTIONS.forEach(j=>{ if(jurBands[j] && jurBands[j].size)
+parts.push(["all",["==",["get","jurisdiction"],j],["in",["get","seconds"],["literal",Array.from(jurBands[j])]]]); });
+return parts.length ? ["any"].concat(parts) : noMatch();
 }
 const jurColor  = ()=>["match",["get","jurisdiction"]].concat(Object.entries(COLORS).flat()).concat(["#888"]);
+// Lightness-shift a hex color: f<0 darkens, f>0 lightens toward white
+function shade(hex,f){
+const n=parseInt(hex.slice(1),16), r=(n>>16)&255, g=(n>>8)&255, b=n&255;
+const t=f<0?0:255, p=Math.abs(f);
+return "rgb("+Math.round(r+(t-r)*p)+","+Math.round(g+(t-g)*p)+","+Math.round(b+(t-b)*p)+")";
+}
+const BAND_SHADE={900:-0.25,1800:0,3600:0.35,5400:0.6};
+const ANY_COLOR="#5c6bc0";
+const anyFillColor=()=>["match",["get","seconds"],900,shade(ANY_COLOR,-0.25),1800,ANY_COLOR,3600,shade(ANY_COLOR,0.35),5400,shade(ANY_COLOR,0.6),"#cccccc"];
+function driveFillColor(){
+const out=["case"];
+BANDS.forEach(pair=>{
+const secs=pair[0];
+const m=["match",["get","jurisdiction"]];
+JURISDICTIONS.forEach(j=>{m.push(j); m.push(shade(COLORS[j],BAND_SHADE[secs]));});
+m.push("#cccccc");
+out.push(["==",["get","seconds"],secs]);
+out.push(m);
+});
+out.push("#cccccc");
+return out;
+}
 
 map.on("load", () => {
 console.log("[pf] map loaded");
@@ -113,23 +133,23 @@ map.addSource("any-src",{type:"vector",url:"pmtiles://anyparish.pmtiles"});
 map.addSource("drive-src",{type:"vector",url:"pmtiles://drivetime.pmtiles"});
 map.addSource("iso-src",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
 map.addSource("parish-geo",{type:"geojson",data:"parishes.geojson",
-cluster:true, clusterRadius:60, clusterMaxZoom:7});
+cluster:true, clusterRadius:45, clusterMaxZoom:4});
 console.log("[pf] sources added");
 
 // --- Any Jurisdiction (merged all-parish coverage) ---
 map.addLayer({id:"any-fill",type:"fill",source:"any-src","source-layer":"anyparish",
-filter:["==",["get","seconds"],band],
+filter:anyFilter(),
 paint:{"fill-color":"#5c6bc0","fill-opacity":0.30}});
 map.addLayer({id:"any-line",type:"line",source:"any-src","source-layer":"anyparish",
-filter:["==",["get","seconds"],band],
+filter:anyFilter(),
 paint:{"line-color":"#3949ab","line-opacity":0.5,"line-width":1}});
 
 // --- Per-jurisdiction layers ---
 map.addLayer({id:"drivetime-fill",type:"fill",source:"drive-src","source-layer":"drivetime",
-filter:["all",["==",["get","seconds"],band],jurFilter()],
+filter:noMatch(),
 paint:{"fill-color":jurColor(),"fill-opacity":0.35}});
 map.addLayer({id:"drivetime-line",type:"line",source:"drive-src","source-layer":"drivetime",
-filter:["all",["==",["get","seconds"],band],jurFilter()],
+filter:noMatch(),
 paint:{"line-color":jurColor(),"line-opacity":0.6,"line-width":1}});
 
 // --- Parish clusters ---
@@ -166,6 +186,74 @@ console.log("[pf] rendered at z"+Math.round(map.getZoom())+":",
 pts.length,"parish points,",cls.length,"clusters");
 });
 
+
+// ===== Krindatch feedback: help modal, coverage toggle, near-me =====
+// -- (?) help button in the panel header --
+const helpBtn=document.createElement("span");
+helpBtn.textContent="?";
+helpBtn.title="What am I looking at?";
+helpBtn.style.cssText="margin-left:8px;width:18px;height:18px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:1px solid #6d4aff;border-radius:50%;font-weight:bold;color:#6d4aff;cursor:pointer;font-size:12px";
+const headEl=document.getElementById("panel-head");
+if(headEl) headEl.appendChild(helpBtn);
+const helpModal=document.createElement("div");
+helpModal.style.cssText="display:none;position:absolute;top:10px;right:10px;z-index:6;background:#fff;padding:14px;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.3);max-width:300px;font-size:13px;line-height:1.5";
+helpModal.innerHTML="<div style='font-weight:bold;margin-bottom:6px'>About this map</div>"
++"<p style='margin:4px 0'>A <b>drivetime</b> is everywhere you can reach by car within a given time, following real roads.</p>"
++"<p style='margin:4px 0'>Click any parish to see its rings: <span style='color:#00734a'>green = 15 min</span>, yellow = 30, orange = 60, <span style='color:#a30000'>red = 90</span>.</p>"
++"<p style='margin:4px 0'>Shaded regions show merged coverage: Any Jurisdiction combines every parish. Expand a jurisdiction in the panel to show its coverage and pick which time bands appear.</p>"
++"<p style='margin:4px 0'>Tap Find parishes near me to see your closest options.</p>"
++"<p style='margin:4px 0;font-size:11px;color:#666'>Parish data from the Assembly of Canonical Orthodox Bishops directory, with community corrections. Not affiliated with the Assembly. Tap anywhere to close.</p>";
+document.body.appendChild(helpModal);
+helpModal.onclick=()=>{helpModal.style.display="none";};
+helpBtn.onclick=e=>{e.stopPropagation();helpModal.style.display="block";};
+
+// -- Hide/show all coverage layers --
+let covOn=true;
+const covBtn=document.createElement("button");
+covBtn.textContent="Hide coverage";
+covBtn.style.cssText="margin:4px 4px 0 0;padding:4px 8px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer;font-size:12px";
+document.getElementById("tools").appendChild(covBtn);
+covBtn.onclick=()=>{
+  covOn=!covOn; covBtn.textContent=covOn?"Hide coverage":"Show coverage";
+  const v=covOn?"visible":"none";
+  ["any-fill","any-line","drivetime-fill","drivetime-line"].forEach(id=>{
+    if(map.getLayer(id)) map.setLayoutProperty(id,"visibility",v);
+  });
+};
+
+// -- Find parishes near me --
+function havMiles(lat1,lon1,lat2,lon2){
+  const R=3958.8,dLa=(lat2-lat1)*Math.PI/180,dLo=(lon2-lon1)*Math.PI/180;
+  const a=Math.sin(dLa/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLo/2)**2;
+  return 2*R*Math.asin(Math.sqrt(a));
+}
+let parishCache=null, meMarker=null;
+async function allParishes(){
+  if(!parishCache){const r=await fetch("parishes.geojson");const fc=await r.json();parishCache=fc.features||fc;}
+  return parishCache;
+}
+async function selectParishNear(fid){
+  const all=await allParishes();
+  const f=all.find(x=>Number(x.properties.fid)===Number(fid));
+  if(!f) return;
+  const lon=f.geometry.coordinates[0], lat=f.geometry.coordinates[1], p=f.properties;
+  map.flyTo({center:[lon,lat],zoom:Math.max(map.getZoom(),11)});
+  const popup=new maplibregl.Popup({offset:12,maxWidth:"300px"}).setLngLat([lon,lat])
+    .setHTML(popupHTML(p,"loading drivetime rings...")).addTo(map);
+  map.setFilter("parish-selected",["==",["get","fid"],Number(fid)]);
+  map.setPaintProperty("drivetime-fill","fill-opacity",0.10);
+  map.setPaintProperty("any-fill","fill-opacity",0.08);
+  document.getElementById("focus").style.display="block";
+  document.getElementById("focus-label").innerHTML="<strong>"+(p.title||("Parish #"+fid))+"</strong><br>"+(p.jurisdiction||"");
+  try{
+    const r=await fetch("iso/"+fid+".geojson");
+    if(!r.ok) throw new Error(r.status);
+    const fc2=await r.json();
+    fc2.features.sort((a,b)=>b.properties.seconds-a.properties.seconds);
+    map.getSource("iso-src").setData(fc2);
+    popup.setHTML(popupHTML(p,"rings: green=15 · yellow=30 · orange=60 · red=90 min"));
+  }catch(err){popup.setHTML(popupHTML(p,"no drivetime data"));}
+}
 function popupHTML(p,ringsMsg){
 let h = "<div class=\"popup-title\">"+(p.title||"Unnamed parish")+"</div>";
 if(p.jurisdiction) h += "<div>"+p.jurisdiction+"</div>";
@@ -210,8 +298,28 @@ popup.setHTML(popupHTML(p,"no drivetime data"));
 map.on("mouseenter",id,()=>map.getCanvas().style.cursor="pointer");
 map.on("mouseleave",id,()=>map.getCanvas().style.cursor="");
 });
+async function nearestParishes(lngLat){
+const all=await allParishes();
+if(!all || !all.length) return;
+const ranked=all.map(f=>({f,d:havMiles(lngLat.lat,lngLat.lng,f.geometry.coordinates[1],f.geometry.coordinates[0])}))
+.sort((a,b)=>a.d-b.d).slice(0,5);
+let html="<div style='font-weight:bold;margin-bottom:4px'>Nearest parishes:</div>";
+ranked.forEach(r=>{
+html+="<div class='near-item' data-fid='"+r.f.properties.fid+"' style='padding:4px 0;border-top:1px solid #eee;cursor:pointer'>"
++"<b>"+(r.f.properties.title||"Unnamed")+"</b><br>"
++"<span style='color:#666;font-size:11px'>"+(r.f.properties.jurisdiction||"")+" · "+r.d.toFixed(1)+" mi</span></div>";
+});
+html+="<div style='color:#888;font-size:10px;margin-top:6px'>straight-line distance · tap a parish for its drivetime</div>";
+const pop=new maplibregl.Popup({maxWidth:"280px"}).setLngLat(lngLat).setHTML(html).addTo(map);
+pop.getElement().querySelectorAll(".near-item").forEach(el=>{
+el.onclick=()=>{pop.remove();selectParishNear(el.dataset.fid);};
+});
+}
 map.on("click",e=>{
-if(map.queryRenderedFeatures(e.point,{layers:["parish-points","clusters"]}).length===0) clearFocus();
+if(map.queryRenderedFeatures(e.point,{layers:["parish-points","clusters"]}).length===0){
+clearFocus();
+nearestParishes(e.lngLat);
+}
 });
 
 function clearFocus(){
@@ -223,59 +331,65 @@ document.getElementById("focus").style.display="none";
 }
 document.getElementById("clear-focus").onclick = clearFocus;
 
+function refreshCoverage(){
+const v = covOn?"visible":"none";
+["any-fill","any-line","drivetime-fill","drivetime-line"].forEach(id=>{ if(map.getLayer(id)) map.setLayoutProperty(id,"visibility",v); });
+map.setFilter("any-fill",anyFilter());
+map.setFilter("any-line",anyFilter());
+map.setFilter("drivetime-fill",driveFilter());
+map.setFilter("drivetime-line",driveFilter());
+}
 function applyFilters(){
-map.setFilter("any-fill",["==",["get","seconds"],band]);
-map.setFilter("any-line",["==",["get","seconds"],band]);
-const f = ["all",["==",["get","seconds"],band],jurFilter()];
-map.setFilter("drivetime-fill",f);
-map.setFilter("drivetime-line",f);
-const pc = visibleJur.size===0 ? jurColor()
-  : ["case",["in",["get","jurisdiction"],["literal",Array.from(visibleJur)]],jurColor(),"#9e9e9e"];
+refreshCoverage();
+if(map.getLayer("drivetime-fill")) map.setPaintProperty("drivetime-fill","fill-color",driveFillColor());
+if(map.getLayer("any-fill")) map.setPaintProperty("any-fill","fill-color",anyFillColor());
+const pc = pointsOn.size===JURISDICTIONS.length ? jurColor()
+: ["case",["in",["get","jurisdiction"],["literal",Array.from(pointsOn)]],jurColor(),"#9e9e9e"];
 map.setPaintProperty("parish-points","circle-color",pc);
 }
-function refreshLegend(){
-document.querySelectorAll("#legend .jur[data-jur]").forEach(el=>{
-el.classList.toggle("off", !visibleJur.has(el.dataset.jur));
+
+// --- Accordion legend: one dropdown per jurisdiction ---
+const BAND_COLORS={900:"#00734a",1800:"#d4a017",3600:"#e6750e",5400:"#a30000"};
+const BANDS=[[900,"15"],[1800,"30"],[3600,"60"],[5400,"90"]];
+function bandPills(container,set,color){
+BANDS.forEach(([s,label])=>{
+const b=document.createElement("button");
+b.textContent=label+" min";
+b.style.cssText="padding:2px 9px;margin:2px;border:1px solid #bbb;border-radius:10px;cursor:pointer;font-size:11px";
+function sync(){b.style.background=set.has(s)?shade(color,BAND_SHADE[s]):"#fff";b.style.color=set.has(s)?"#fff":"#555";}
+sync();
+b.onclick=ev=>{ev.stopPropagation(); set.has(s)?set.delete(s):set.add(s); sync(); applyFilters();};
+container.appendChild(b);
 });
 }
-
-// --- Legend: Any Jurisdiction on top, then the 12 (off by default) ---
-const el = document.getElementById("legend");
-const anyRow = document.createElement("div");
-anyRow.id = "any-row";
-anyRow.style.cssText = "cursor:pointer;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid #ccc";
-anyRow.innerHTML = "<span class=\"swatch\" style=\"background:#5c6bc0\"></span><strong>Any Jurisdiction</strong>";
-anyRow.onclick = ()=>{ setAny(!showAny); };
-el.appendChild(anyRow);
-
-JURISDICTIONS.forEach(j=>{
-const d = document.createElement("div");
-d.className = "jur";
-d.dataset.jur = j;
-d.innerHTML = "<span class=\"swatch\" style=\"background:"+COLORS[j]+"\"></span>"+j;
-d.onclick = ()=>{
-if(!visibleJur.has(j) && showAny) setAny(false);
-visibleJur.has(j)?visibleJur.delete(j):visibleJur.add(j);
-refreshLegend();
+function makeAccordion(parent,label,color,bands,pointsJur){
+const wrap=document.createElement("div");
+wrap.style.cssText="border-bottom:1px solid #e2e2e2;padding:4px 0";
+const head=document.createElement("div");
+head.style.cssText="cursor:pointer;display:flex;align-items:center;gap:6px;font-size:12px;line-height:1.5";
+head.innerHTML="<span class=\"swatch\" style=\"background:"+color+"\"></span><span style=\"flex:1\">"+label+"</span><span class=\"acc-arrow\" style=\"font-weight:bold;color:#888\">&#9656;</span>";
+const body=document.createElement("div");
+body.style.cssText="display:none;margin-left:14px";
+head.onclick=()=>{const open=body.style.display==="none";body.style.display=open?"block":"none";head.querySelector(".acc-arrow").innerHTML=open?"&#9662;":"&#9656;";};
+if(pointsJur){
+const pb=document.createElement("button");
+pb.style.cssText="margin:2px 0;padding:2px 8px;border:1px solid #bbb;border-radius:4px;background:#fff;cursor:pointer;font-size:11px";
+function syncPB(){const on=pointsOn.has(pointsJur);pb.textContent=on?"Parish points: shown":"Parish points: greyed out";}
+syncPB();
+pb.onclick=ev=>{ev.stopPropagation();pointsOn.has(pointsJur)?pointsOn.delete(pointsJur):pointsOn.add(pointsJur);syncPB();applyFilters();};
+body.appendChild(pb);
+}
+const brow=document.createElement("div");
+brow.style.marginTop="2px";
+bandPills(brow,bands,color);
+body.appendChild(brow);
+wrap.appendChild(head);wrap.appendChild(body);
+parent.appendChild(wrap);
+}
+const legendEl=document.getElementById("legend");
+makeAccordion(legendEl,"Any Jurisdiction (all merged)","#5c6bc0",anyBands,null);
+JURISDICTIONS.forEach(j=>makeAccordion(legendEl,j,COLORS[j],jurBands[j],j));
 applyFilters();
-};
-el.appendChild(d);
-});
-refreshLegend();  // sets all 12 to their true (off) visual state at load
-
-// --- Select all / Clear all (affect the 12 only, never Any Jurisdiction) ---
-const tools = document.getElementById("tools");
-const mkBtn=(label,fn)=>{const b=document.createElement("button");b.textContent=label;b.onclick=fn;tools.appendChild(b);return b;};
-mkBtn("Select all",()=>{visibleJur=new Set(JURISDICTIONS);refreshLegend();applyFilters();});
-mkBtn("Clear all",()=>{visibleJur=new Set();refreshLegend();applyFilters();});
-
-// --- Bands ---
-document.getElementById("bands").addEventListener("click",e=>{
-if(e.target.tagName!=="BUTTON") return;
-band = Number(e.target.dataset.s);
-document.querySelectorAll(".bands button").forEach(b=>b.classList.toggle("active",b===e.target));
-applyFilters();
-});
 console.log("[pf] READY");
 });
 

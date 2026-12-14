@@ -106,6 +106,8 @@ const t=f<0?0:255, p=Math.abs(f);
 return "rgb("+Math.round(r+(t-r)*p)+","+Math.round(g+(t-g)*p)+","+Math.round(b+(t-b)*p)+")";
 }
 const BAND_SHADE={900:-0.25,1800:0,3600:0.35,5400:0.6};
+const BAND_COLORS={900:"#00734a",1800:"#d4a017",3600:"#e6750e",5400:"#a30000"};
+const BANDS=[[900,"15"],[1800,"30"],[3600,"60"],[5400,"90"]];
 const ANY_COLOR="#5c6bc0";
 const anyFillColor=()=>["match",["get","seconds"],900,shade(ANY_COLOR,-0.25),1800,ANY_COLOR,3600,shade(ANY_COLOR,0.35),5400,shade(ANY_COLOR,0.6),"#cccccc"];
 function driveFillColor(){
@@ -349,8 +351,6 @@ map.setPaintProperty("parish-points","circle-color",pc);
 }
 
 // --- Accordion legend: one dropdown per jurisdiction ---
-const BAND_COLORS={900:"#00734a",1800:"#d4a017",3600:"#e6750e",5400:"#a30000"};
-const BANDS=[[900,"15"],[1800,"30"],[3600,"60"],[5400,"90"]];
 function bandPills(container,set,color){
 BANDS.forEach(([s,label])=>{
 const b=document.createElement("button");

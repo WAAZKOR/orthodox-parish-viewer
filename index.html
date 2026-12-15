@@ -17,13 +17,21 @@ html,body{margin:0;height:100%;font-family:sans-serif}
 .bands button.active{background:#6d4aff;color:#fff}
 .tools button{margin:4px 4px 0 0;padding:4px 8px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer;font-size:12px}
 #legend{margin-top:8px;font-size:12px;line-height:1.7}
-.swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;padding:5px;background-clip:content-box;flex:none}
 .jur{cursor:pointer}
 .jur.off{opacity:.3}
 #focus{display:none;margin-top:10px;font-size:13px;padding:8px;background:#f3efff;border-radius:6px}
 #focus button{float:right;border:none;background:#6d4aff;color:#fff;border-radius:4px;cursor:pointer;padding:2px 8px}
 .maplibregl-popup-content{font-size:13px;line-height:1.6}
 .popup-title{font-weight:bold;font-size:14px}
+@media (max-width:640px){
+#panel{left:8px;max-width:290px;overflow:visible}
+#legend{max-height:40vh;overflow-y:auto}
+}
+@media (max-width:640px){
+#welcome-modal{top:auto !important;bottom:16px !important;left:8px !important;right:8px !important;transform:none !important;max-width:none !important;max-height:72vh !important;padding:14px !important}
+}
+#panel-tab{position:absolute;top:4px;right:-30px;width:28px;height:36px;background:#fff;border:1px solid #ccc;border-left:none;border-radius:0 6px 6px 0;display:flex;align-items:center;justify-content:center;font-size:14px;color:#555;cursor:pointer;box-shadow:2px 2px 5px rgba(0,0,0,.15);z-index:7}
 </style>
 </head>
 <body>
@@ -31,17 +39,18 @@ html,body{margin:0;height:100%;font-family:sans-serif}
 <div id="panel">
 <div id="panel-head" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center">
 <h1 style="flex:1">Orthodox Parish Viewer</h1>
-<span id="panel-arrow" style="font-size:16px;font-weight:bold">&#9662;</span>
 </div>
+<div id="panel-tab" title="Show or hide the panel">&#9662;</div>
 <div id="panel-body">
-<div style="font-size:11px;color:#555;margin-bottom:6px">Expand a jurisdiction below to toggle its parish points and 15/30/60/90-min coverage.</div>
+<div style="font-size:11px;color:#555;margin-bottom:6px">Tap a jurisdiction's colored square to switch it on or off. Expand it to pick 15/30/60/90-minute bands.</div>
 <div id="focus"><span id="focus-label"></span><button id="clear-focus">close</button>
 <div style="font-size:11px;color:#555">green=15 · yellow=30 · orange=60 · red=90 min</div></div>
+<div id="near-list"></div>
 <div id="legend"></div>
 <div class="tools" id="tools"></div>
 <div style="margin-top:10px;padding-top:8px;border-top:1px solid #ccc;font-size:10px;color:#666;line-height:1.5">
 Parish data: <a href="https://assemblyofbishops.org" target="_blank" rel="noopener" style="color:#3949ab">Assembly of Canonical Orthodox Bishops of the United States of America</a><br/>
-Not affiliated with or endorsed by the Assembly. Contact data may be outdated — verify with the parish.
+Not affiliated with or endorsed by the Assembly. Contact data may be outdated, verify with the parish.
 <a id="suggest-edit" href="https://docs.google.com/forms/d/e/1FAIpQLSfykDZueAQsqMmVZUUnQuarlnqh6nf0enXNtOGIO-FajoVXrg/viewform" target="_blank" rel="noopener"
    style="display:inline-block;margin-top:6px;padding:4px 10px;border:1px solid #6d4aff;border-radius:4px;background:#6d4aff;color:#fff;font-size:11px;cursor:pointer;text-decoration:none">Add a missing parish</a>
 </div>
@@ -50,11 +59,24 @@ Not affiliated with or endorsed by the Assembly. Contact data may be outdated �
 <script>
 document.getElementById("panel-head").onclick = ()=>{
 const b = document.getElementById("panel-body");
-const arrow = document.getElementById("panel-arrow");
 const collapsed = b.style.display === "none";
 b.style.display = collapsed ? "block" : "none";
-arrow.innerHTML = collapsed ? "&#9662;" : "&#9656;";
+setTabArrow(collapsed);
 };
+function setTabArrow(collapsed){
+const t=document.getElementById("panel-tab");
+if(t) t.innerHTML = collapsed ? "&#9656;" : "&#9662;";
+}
+document.getElementById("panel-tab").onclick = ()=>{document.getElementById("panel-head").click();};
+function collapsePanelMobile(){
+if(window.innerWidth>=640) return;
+const b=document.getElementById("panel-body");
+if(b && b.style.display!=="none"){
+b.style.display="none";
+setTabArrow(true);
+}
+}
+if(window.innerWidth<640) collapsePanelMobile();   // start collapsed on phones
 console.log("[pf] boot: libs =", typeof maplibregl, typeof pmtiles);
 try {
 
@@ -74,6 +96,7 @@ let pointsOn = new Set(JURISDICTIONS);
 let jurBands = {};
 JURISDICTIONS.forEach(j=>jurBands[j]=new Set());
 let anyBands = new Set([5400]);
+let anyOn = true;
 
 const proto = new pmtiles.Protocol();
 maplibregl.addProtocol("pmtiles", proto.tile);
@@ -85,16 +108,16 @@ style:"https://tiles.openfreemap.org/styles/liberty",
 center:[-95,40], zoom:4,
 attributionControl:{compact:true, customAttribution:[
 'Parish data: <a href="https://assemblyofbishops.org" target="_blank" rel="noopener">Assembly of Canonical Orthodox Bishops of the United States of America</a>',
-'Built by <a href="mailto:ckorsikas@gmail.com">Chris Korsikas</a> — Third Way Geospatial']}
+'Built by <a href="mailto:ckorsikas@gmail.com">Chris Korsikas</a>, Third Way Geospatial']}
 });
 map.addControl(new maplibregl.NavigationControl());
 map.on("error", e => console.warn("[pf] MAP ERROR:", (e&&e.error&&(e.error.message||e.error))||e));
 
 const noMatch = ()=>["==",["get","seconds"],-1];
-const anyFilter = ()=> anyBands.size ? ["in",["get","seconds"],["literal",Array.from(anyBands)]] : noMatch();
+const anyFilter = ()=> (anyOn && anyBands.size) ? ["in",["get","seconds"],["literal",Array.from(anyBands)]] : noMatch();
 function driveFilter(){
 const parts=[];
-JURISDICTIONS.forEach(j=>{ if(jurBands[j] && jurBands[j].size)
+JURISDICTIONS.forEach(j=>{ if(pointsOn.has(j) && jurBands[j] && jurBands[j].size)
 parts.push(["all",["==",["get","jurisdiction"],j],["in",["get","seconds"],["literal",Array.from(jurBands[j])]]]); });
 return parts.length ? ["any"].concat(parts) : noMatch();
 }
@@ -135,7 +158,7 @@ map.addSource("any-src",{type:"vector",url:"pmtiles://anyparish.pmtiles"});
 map.addSource("drive-src",{type:"vector",url:"pmtiles://drivetime.pmtiles"});
 map.addSource("iso-src",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
 map.addSource("parish-geo",{type:"geojson",data:"parishes.geojson",
-cluster:true, clusterRadius:45, clusterMaxZoom:4});
+cluster:true, clusterRadius:45, clusterMaxZoom:3});
 console.log("[pf] sources added");
 
 // --- Any Jurisdiction (merged all-parish coverage) ---
@@ -165,7 +188,7 @@ paint:{"text-color":"#fff"}});
 
 // --- Individual parishes ---
 map.addLayer({id:"parish-points",type:"circle",source:"parish-geo",filter:["!has","point_count"],
-paint:{"circle-radius":["interpolate",["linear"],["zoom"],3,3.5,10,6,14,9],
+paint:{"circle-radius":["interpolate",["linear"],["zoom"],3,5,10,7.5,14,10.5],
 "circle-color":jurColor(),"circle-stroke-width":1.5,"circle-stroke-color":"#fff"}});
 map.addLayer({id:"parish-selected",type:"circle",source:"parish-geo",filter:["==",["get","fid"],-1],
 paint:{"circle-radius":11,"circle-color":"#e0562f","circle-stroke-width":2.5,"circle-stroke-color":"#fff"}});
@@ -198,16 +221,23 @@ helpBtn.style.cssText="margin-left:8px;width:18px;height:18px;flex:none;display:
 const headEl=document.getElementById("panel-head");
 if(headEl) headEl.appendChild(helpBtn);
 const helpModal=document.createElement("div");
-helpModal.style.cssText="display:none;position:absolute;top:10px;right:10px;z-index:6;background:#fff;padding:14px;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.3);max-width:300px;font-size:13px;line-height:1.5";
-helpModal.innerHTML="<div style='font-weight:bold;margin-bottom:6px'>About this map</div>"
-+"<p style='margin:4px 0'>A <b>drivetime</b> is everywhere you can reach by car within a given time, following real roads.</p>"
-+"<p style='margin:4px 0'>Click any parish to see its rings: <span style='color:#00734a'>green = 15 min</span>, yellow = 30, orange = 60, <span style='color:#a30000'>red = 90</span>.</p>"
-+"<p style='margin:4px 0'>Shaded regions show merged coverage: Any Jurisdiction combines every parish. Expand a jurisdiction in the panel to show its coverage and pick which time bands appear.</p>"
-+"<p style='margin:4px 0'>Tap Find parishes near me to see your closest options.</p>"
-+"<p style='margin:4px 0;font-size:11px;color:#666'>Parish data from the Assembly of Canonical Orthodox Bishops directory, with community corrections. Not affiliated with the Assembly. Tap anywhere to close.</p>";
+helpModal.id="welcome-modal";
+helpModal.style.cssText="display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:6;background:#fff;padding:18px;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.35);max-width:min(400px,calc(100vw - 32px));max-height:85vh;overflow-y:auto;font-size:13px;line-height:1.6";
+helpModal.innerHTML="<div style='font-weight:bold;font-size:15px;margin-bottom:8px'>Welcome to the Orthodox Parish Viewer</div>"
++"<p style='margin:4px 0 10px'>This map shows nearly every Orthodox Christian parish in the United States and Canada, with how far you can drive from each one. Find the parishes near you, or explore any corner of North America.</p>"
++"<div style='font-weight:bold;margin:6px 0'>How to use it</div>"
++"<p style='margin:4px 0'>&#9702; Each dot is a parish, tap it for its details and how far you can drive from it: <span style='color:#00734a'>green = 15 min</span>, <span style='color:#d4a017'>yellow = 30</span>, <span style='color:#e6750e'>orange = 60</span>, <span style='color:#a30000'>red = 90</span>.</p>"
++"<p style=\'margin:4px 0\'>&#9702; The <span style=\"color:#5c6bc0\"><b>shaded area on screen</b></span> shows everywhere in North America within a 90-minute drive of at least one Orthodox parish. Open each jurisdiction dropdown from the panel to view specific jurisdiction coverages.</p>"
++"<p style='margin:4px 0'>&#9702; Tap anywhere on the map to list the five parishes nearest to that spot.</p>"
++"<p style='margin:4px 0'>&#9702; In the panel, tap a jurisdiction's colored square to switch its parishes and coverage on or off; expand a row to choose which time bands appear.</p>"
++"<p style='margin:4px 0'>&#9702; The <b>All Jurisdictions</b> layer shows merged coverage from every parish at once.</p>"
+
++"<p style='margin:10px 0 4px;font-size:11px;color:#666'>Parish data from the Assembly of Canonical Orthodox Bishops directory, with community corrections. Not affiliated with the Assembly. Contact data may be outdated, verify with the parish.</p>"
++"<p style='margin:4px 0;font-size:11px;color:#888'>Tap anywhere to close, reopen this guide anytime with the &#63; next to the title.</p>";
 document.body.appendChild(helpModal);
 helpModal.onclick=()=>{helpModal.style.display="none";};
 helpBtn.onclick=e=>{e.stopPropagation();helpModal.style.display="block";};
+helpModal.style.display="block";   // welcome screen on load
 
 // -- Hide/show all coverage layers --
 let covOn=true;
@@ -260,7 +290,7 @@ function popupHTML(p,ringsMsg){
 let h = "<div class=\"popup-title\">"+(p.title||"Unnamed parish")+"</div>";
 if(p.jurisdiction) h += "<div>"+p.jurisdiction+"</div>";
 const a = [p.address,p.city,p.state,p.zip].filter(Boolean).join(", ");
-if(a) h += "<div style=\"color:#444\">"+a+"</div>";
+if(a) h += "<div style=\"color:#444\"><a href=\"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(a)+"\" target=\"_blank\" rel=\"noopener\" style=\"color:#3949ab\">"+a+"</a></div>";
 if(p.phone) h += "<div>tel: <a href=\"tel:"+String(p.phone).replace(/[^0-9+]/g,"")+"\">"+p.phone+"</a></div>";
 if(p.website) h += "<div><a href=\""+p.website+"\" target=\"_blank\" rel=\"noopener\">website</a></div>";
 h += "<div style=\"color:#888;font-size:11px\">"+ringsMsg+"</div>";
@@ -280,6 +310,7 @@ const p = e.features[0].properties;
 const fid = Number(p.fid);
 const popup = new maplibregl.Popup({offset:12,maxWidth:"300px"}).setLngLat(e.lngLat).setHTML(popupHTML(p,"loading drivetime rings...")).addTo(map);
 map.setFilter("parish-selected",["==",["get","fid"],fid]);
+collapsePanelMobile();
 map.setPaintProperty("drivetime-fill","fill-opacity",0.10);
 map.setPaintProperty("any-fill","fill-opacity",0.08);
 document.getElementById("focus").style.display="block";
@@ -303,18 +334,25 @@ map.on("mouseleave",id,()=>map.getCanvas().style.cursor="");
 async function nearestParishes(lngLat){
 const all=await allParishes();
 if(!all || !all.length) return;
+if(meMarker) meMarker.remove();
+meMarker=new maplibregl.Marker({color:"#e0562f"}).setLngLat(lngLat).addTo(map);
 const ranked=all.map(f=>({f,d:havMiles(lngLat.lat,lngLat.lng,f.geometry.coordinates[1],f.geometry.coordinates[0])}))
 .sort((a,b)=>a.d-b.d).slice(0,5);
-let html="<div style='font-weight:bold;margin-bottom:4px'>Nearest parishes:</div>";
+const box=document.getElementById("near-list");
+let html="<div style='display:flex;justify-content:space-between;align-items:center;padding-bottom:4px;border-bottom:1px solid #ccc'><strong style='font-size:12px'>Nearest parishes</strong><span id='near-clear' style='cursor:pointer;color:#666;font-size:11px'>clear ✕</span></div>";
 ranked.forEach(r=>{
 html+="<div class='near-item' data-fid='"+r.f.properties.fid+"' style='padding:4px 0;border-top:1px solid #eee;cursor:pointer'>"
 +"<b>"+(r.f.properties.title||"Unnamed")+"</b><br>"
 +"<span style='color:#666;font-size:11px'>"+(r.f.properties.jurisdiction||"")+" · "+r.d.toFixed(1)+" mi</span></div>";
 });
 html+="<div style='color:#888;font-size:10px;margin-top:6px'>straight-line distance · tap a parish for its drivetime</div>";
-const pop=new maplibregl.Popup({maxWidth:"280px"}).setLngLat(lngLat).setHTML(html).addTo(map);
-pop.getElement().querySelectorAll(".near-item").forEach(el=>{
-el.onclick=()=>{pop.remove();selectParishNear(el.dataset.fid);};
+box.innerHTML=html;
+document.getElementById("near-clear").onclick=()=>{
+box.innerHTML="";
+if(meMarker){meMarker.remove();meMarker=null;}
+};
+box.querySelectorAll(".near-item").forEach(el=>{
+el.onclick=()=>{selectParishNear(el.dataset.fid);};
 });
 }
 map.on("click",e=>{
@@ -345,24 +383,35 @@ function applyFilters(){
 refreshCoverage();
 if(map.getLayer("drivetime-fill")) map.setPaintProperty("drivetime-fill","fill-color",driveFillColor());
 if(map.getLayer("any-fill")) map.setPaintProperty("any-fill","fill-color",anyFillColor());
-const pc = pointsOn.size===JURISDICTIONS.length ? jurColor()
-: ["case",["in",["get","jurisdiction"],["literal",Array.from(pointsOn)]],jurColor(),"#9e9e9e"];
-map.setPaintProperty("parish-points","circle-color",pc);
+const pf=["all",["!",["has","point_count"]]];
+if(pointsOn.size<JURISDICTIONS.length) pf.push(["in",["get","jurisdiction"],["literal",Array.from(pointsOn)]]);
+try{
+console.log("[pf] pointsOn count=",pointsOn.size,"pf=",JSON.stringify(pf));
+map.setFilter("parish-points",pf);
+const rf=map.queryRenderedFeatures({layers:["parish-points"]});
+console.log("[pf] retained=",JSON.stringify(map.getFilter("parish-points")),
+"| rendered:",rf.length, rf[0]?("| sample jurisdiction: "+JSON.stringify(rf[0].properties.jurisdiction)):"| no features");
+}catch(e){console.log("[pf] POINTS FILTER ERROR:",e.message);}
 }
 
 // --- Accordion legend: one dropdown per jurisdiction ---
-function bandPills(container,set,color){
+const uiSync=[];
+function syncUI(){uiSync.forEach(fn=>fn());}
+function bandPills(container,set,color,ensureOn){
 BANDS.forEach(([s,label])=>{
 const b=document.createElement("button");
 b.textContent=label+" min";
 b.style.cssText="padding:2px 9px;margin:2px;border:1px solid #bbb;border-radius:10px;cursor:pointer;font-size:11px";
 function sync(){b.style.background=set.has(s)?shade(color,BAND_SHADE[s]):"#fff";b.style.color=set.has(s)?"#fff":"#555";}
 sync();
-b.onclick=ev=>{ev.stopPropagation(); set.has(s)?set.delete(s):set.add(s); sync(); applyFilters();};
+uiSync.push(sync);
+b.onclick=ev=>{ev.stopPropagation();
+if(set.has(s)){set.delete(s);}else{if(ensureOn) ensureOn(); set.add(s);}
+syncUI(); applyFilters();};
 container.appendChild(b);
 });
 }
-function makeAccordion(parent,label,color,bands,pointsJur){
+function makeAccordion(parent,label,color,bands,pointsJur,isAny){
 const wrap=document.createElement("div");
 wrap.style.cssText="border-bottom:1px solid #e2e2e2;padding:4px 0";
 const head=document.createElement("div");
@@ -371,25 +420,46 @@ head.innerHTML="<span class=\"swatch\" style=\"background:"+color+"\"></span><sp
 const body=document.createElement("div");
 body.style.cssText="display:none;margin-left:14px";
 head.onclick=()=>{const open=body.style.display==="none";body.style.display=open?"block":"none";head.querySelector(".acc-arrow").innerHTML=open?"&#9662;":"&#9656;";};
-if(pointsJur){
-const pb=document.createElement("button");
-pb.style.cssText="margin:2px 0;padding:2px 8px;border:1px solid #bbb;border-radius:4px;background:#fff;cursor:pointer;font-size:11px";
-function syncPB(){const on=pointsOn.has(pointsJur);pb.textContent=on?"Parish points: shown":"Parish points: greyed out";}
-syncPB();
-pb.onclick=ev=>{ev.stopPropagation();pointsOn.has(pointsJur)?pointsOn.delete(pointsJur):pointsOn.add(pointsJur);syncPB();applyFilters();};
-body.appendChild(pb);
+const sw=head.querySelector(".swatch");
+sw.style.cursor="pointer";
+sw.title=isAny?"Turn all jurisdictions and merged coverage on/off":"Turn this jurisdiction on/off";
+sw.onclick=ev=>{
+ev.stopPropagation();
+if(isAny){
+if(anyOn){anyOn=false;pointsOn.clear();}
+else{anyOn=true;pointsOn=new Set(JURISDICTIONS);}
 }
+else{pointsOn.has(pointsJur)?pointsOn.delete(pointsJur):pointsOn.add(pointsJur);}
+syncUI();applyFilters();
+};
+uiSync.push(function(){
+const on=isAny?anyOn:pointsOn.has(pointsJur);
+sw.style.opacity=on?"1":"0.25";
+head.style.opacity=on?"1":"0.45";
+});
 const brow=document.createElement("div");
 brow.style.marginTop="2px";
-bandPills(brow,bands,color);
+bandPills(brow,bands,color,isAny?function(){anyOn=true;}:function(){pointsOn.add(pointsJur);});
 body.appendChild(brow);
 wrap.appendChild(head);wrap.appendChild(body);
 parent.appendChild(wrap);
 }
 const legendEl=document.getElementById("legend");
-makeAccordion(legendEl,"Any Jurisdiction (all merged)","#5c6bc0",anyBands,null);
+makeAccordion(legendEl,"All Jurisdictions","#5c6bc0",anyBands,null,true);
 JURISDICTIONS.forEach(j=>makeAccordion(legendEl,j,COLORS[j],jurBands[j],j));
 applyFilters();
+
+// --- Clear all: master reset (repurposes the old Hide-coverage button) ---
+covBtn.textContent="Clear all";
+covBtn.title="Turn everything off";
+covBtn.onclick=()=>{
+pointsOn.clear();
+Object.keys(jurBands).forEach(j=>jurBands[j].clear());
+anyBands.clear();
+anyOn=false;
+syncUI();
+applyFilters();
+};
 console.log("[pf] READY");
 });
 

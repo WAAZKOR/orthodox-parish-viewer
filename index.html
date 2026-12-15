@@ -40,7 +40,7 @@ html,body{margin:0;height:100%;font-family:sans-serif}
 <div id="panel-head" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center">
 <h1 style="flex:1">Orthodox Parish Viewer</h1>
 </div>
-<div id="panel-tab" title="Show or hide the panel">&#9662;</div>
+<div id="panel-tab" title="Show or hide the panel">&#8722;</div>
 <div id="panel-body">
 <div style="font-size:11px;color:#555;margin-bottom:6px">Tap a jurisdiction's colored square to switch it on or off. Expand it to pick 15/30/60/90-minute bands.</div>
 <div id="focus"><span id="focus-label"></span><button id="clear-focus">close</button>
@@ -65,7 +65,7 @@ setTabArrow(collapsed);
 };
 function setTabArrow(collapsed){
 const t=document.getElementById("panel-tab");
-if(t) t.innerHTML = collapsed ? "&#9656;" : "&#9662;";
+if(t) t.innerHTML = collapsed ? "+" : "&#8722;";
 }
 document.getElementById("panel-tab").onclick = ()=>{document.getElementById("panel-head").click();};
 function collapsePanelMobile(){
@@ -228,7 +228,7 @@ helpModal.innerHTML="<div style='font-weight:bold;font-size:15px;margin-bottom:8
 +"<div style='font-weight:bold;margin:6px 0'>How to use it</div>"
 +"<p style='margin:4px 0'>&#9702; Each dot is a parish, tap it for its details and how far you can drive from it: <span style='color:#00734a'>green = 15 min</span>, <span style='color:#d4a017'>yellow = 30</span>, <span style='color:#e6750e'>orange = 60</span>, <span style='color:#a30000'>red = 90</span>.</p>"
 +"<p style=\'margin:4px 0\'>&#9702; The <span style=\"color:#5c6bc0\"><b>shaded area on screen</b></span> shows everywhere in North America within a 90-minute drive of at least one Orthodox parish. Open each jurisdiction dropdown from the panel to view specific jurisdiction coverages.</p>"
-+"<p style='margin:4px 0'>&#9702; Tap anywhere on the map to list the five parishes nearest to that spot.</p>"
++"<p style='margin:4px 0'>&#9702; Tap anywhere on the map to list the five parishes nearest to that spot, from the jurisdictions you have switched on.</p>"
 +"<p style='margin:4px 0'>&#9702; In the panel, tap a jurisdiction's colored square to switch its parishes and coverage on or off; expand a row to choose which time bands appear.</p>"
 +"<p style='margin:4px 0'>&#9702; The <b>All Jurisdictions</b> layer shows merged coverage from every parish at once.</p>"
 
@@ -334,9 +334,16 @@ map.on("mouseleave",id,()=>map.getCanvas().style.cursor="");
 async function nearestParishes(lngLat){
 const all=await allParishes();
 if(!all || !all.length) return;
+const pool=all.filter(f=>pointsOn.has(f.properties.jurisdiction));
+if(!pool.length){
+if(meMarker){meMarker.remove();meMarker=null;}
+const nb=document.getElementById("near-list");
+if(nb) nb.innerHTML="<div style='color:#666;font-size:12px;padding:4px 0'>All jurisdictions are switched off. Tap a colored square in the panel, then try again.</div>";
+return;
+}
 if(meMarker) meMarker.remove();
 meMarker=new maplibregl.Marker({color:"#e0562f"}).setLngLat(lngLat).addTo(map);
-const ranked=all.map(f=>({f,d:havMiles(lngLat.lat,lngLat.lng,f.geometry.coordinates[1],f.geometry.coordinates[0])}))
+const ranked=pool.map(f=>({f,d:havMiles(lngLat.lat,lngLat.lng,f.geometry.coordinates[1],f.geometry.coordinates[0])}))
 .sort((a,b)=>a.d-b.d).slice(0,5);
 const box=document.getElementById("near-list");
 let html="<div style='display:flex;justify-content:space-between;align-items:center;padding-bottom:4px;border-bottom:1px solid #ccc'><strong style='font-size:12px'>Nearest parishes</strong><span id='near-clear' style='cursor:pointer;color:#666;font-size:11px'>clear ✕</span></div>";
@@ -354,22 +361,12 @@ if(meMarker){meMarker.remove();meMarker=null;}
 box.querySelectorAll(".near-item").forEach(el=>{
 el.onclick=()=>{selectParishNear(el.dataset.fid);};
 });
-const bb=document.getElementById("panel-body");
-if(bb && bb.style.display==="none"){
-bb.style.display="block";
-setTabArrow(false);
-}
 }
 map.on("click",e=>{
 if(map.queryRenderedFeatures(e.point,{layers:["parish-points","clusters"]}).length===0){
 const b=document.getElementById("panel-body");
 if(window.innerWidth<640 && b && b.style.display!=="none"){
-// first tap: get the panel out of the way, clear stale results
-clearFocus();
-collapsePanelMobile();
-const box=document.getElementById("near-list");
-if(box) box.innerHTML="";
-if(meMarker){meMarker.remove();meMarker=null;}
+collapsePanelMobile();   // fold it away: no marker, no results, no side effects
 return;
 }
 clearFocus();

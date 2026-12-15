@@ -158,7 +158,7 @@ map.addSource("any-src",{type:"vector",url:"pmtiles://anyparish.pmtiles"});
 map.addSource("drive-src",{type:"vector",url:"pmtiles://drivetime.pmtiles"});
 map.addSource("iso-src",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
 map.addSource("parish-geo",{type:"geojson",data:"parishes.geojson",
-cluster:true, clusterRadius:45, clusterMaxZoom:3});
+cluster:true, clusterRadius:45, clusterMaxZoom:1});
 console.log("[pf] sources added");
 
 // --- Any Jurisdiction (merged all-parish coverage) ---
@@ -354,9 +354,24 @@ if(meMarker){meMarker.remove();meMarker=null;}
 box.querySelectorAll(".near-item").forEach(el=>{
 el.onclick=()=>{selectParishNear(el.dataset.fid);};
 });
+const bb=document.getElementById("panel-body");
+if(bb && bb.style.display==="none"){
+bb.style.display="block";
+setTabArrow(false);
+}
 }
 map.on("click",e=>{
 if(map.queryRenderedFeatures(e.point,{layers:["parish-points","clusters"]}).length===0){
+const b=document.getElementById("panel-body");
+if(window.innerWidth<640 && b && b.style.display!=="none"){
+// first tap: get the panel out of the way, clear stale results
+clearFocus();
+collapsePanelMobile();
+const box=document.getElementById("near-list");
+if(box) box.innerHTML="";
+if(meMarker){meMarker.remove();meMarker=null;}
+return;
+}
 clearFocus();
 nearestParishes(e.lngLat);
 }

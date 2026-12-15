@@ -233,7 +233,10 @@ helpModal.innerHTML="<div style='font-weight:bold;font-size:15px;margin-bottom:8
 +"<p style='margin:10px 0 4px;font-size:11px;color:#666'>Parish data from the Assembly of Canonical Orthodox Bishops directory, with community corrections. Not affiliated with the Assembly. Contact data may be outdated, verify with the parish.</p>"
 +"<p style='margin:4px 0;font-size:11px;color:#888'>Reopen this guide anytime with the &#63; next to the title.</p>";
 document.body.appendChild(helpModal);
+let helpDismissArmed=false;
+setTimeout(()=>{helpDismissArmed=true;},600);
 document.addEventListener("click",e=>{
+if(!helpDismissArmed) return;
 if(helpModal.style.display!=="none" && !helpModal.contains(e.target) && e.target!==helpBtn) helpModal.style.display="none";
 });
 const xclose=document.getElementById("help-x");

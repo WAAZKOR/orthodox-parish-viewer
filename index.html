@@ -2,7 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<title>Orthodox Parish Viewer</title>
+<title>Orthodox Parish Viewer &#8212; Parishes &amp; Drivetimes Across the US &amp; Canada</title>
+<meta name="description" content="Interactive map of Orthodox parishes across the US and Canada. See 15/30/60/90-minute drivetime bands from any parish, filter by jurisdiction, and find the 5 nearest parishes from any point. Data from the Assembly of Bishops directory.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://orthodoxviewer.com/">
+<meta property="og:title" content="Orthodox Parish Viewer">
+<meta property="og:description" content="Interactive map of Orthodox parishes across the US and Canada &#8212; drivetime bands from any parish, jurisdiction filters, and the 5 nearest parishes from any point.">
+<meta property="og:image" content="https://orthodoxviewer.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link rel="preconnect" href="https://tiles.openfreemap.org"/>
 <link href="maplibre-gl.css" rel="stylesheet"/>
@@ -34,8 +41,10 @@ html,body{margin:0;height:100%;font-family:sans-serif}
 #panel-tab{position:absolute;top:4px;right:-30px;width:28px;height:36px;background:#fff;border:1px solid #ccc;border-left:none;border-radius:0 6px 6px 0;display:flex;align-items:center;justify-content:center;font-size:14px;color:#555;cursor:pointer;box-shadow:2px 2px 5px rgba(0,0,0,.15);z-index:7}
 </style>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8d09f0b6bb7b466c9df7922221d3a74c"}'></script><!-- End Cloudflare Web Analytics -->
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Orthodox Parish Viewer", "url": "https://orthodoxviewer.com/", "description": "Interactive map of Orthodox parishes across the US and Canada with drivetime bands, jurisdiction filters, and nearest-parish search.", "creator": {"@type": "Person", "name": "Chris Korsikas"}, "isAccessibleForFree": true}</script>
 </head>
 <body>
+<noscript><h2>Orthodox Parish Viewer</h2><p>An interactive map of Orthodox Christian parishes across the United States and Canada, built with open-source GIS tools. The map requires JavaScript, but in brief: you can view every parish from the Assembly of Bishops directory, see how far you can drive in 15, 30, 60, or 90 minutes from any parish, filter by the 12 canonical jurisdictions (OCA, Greek Orthodox Archdiocese, Antiochian, Serbian, Ukrainian, Romanian, Bulgarian, Russian Orthodox Church Outside Russia, and more), and click anywhere on the map to see the 5 nearest parishes to that point.</p><p>Data is compiled from the Assembly of Bishops directory and community corrections. Corrections welcome: contact@orthodoxviewer.com</p></noscript>
 <div id="map"></div>
 <div id="panel">
 <div id="panel-head" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center">

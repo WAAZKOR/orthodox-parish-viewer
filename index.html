@@ -197,7 +197,9 @@ paint:{"text-color":"#fff"}});
 // --- Individual parishes ---
 map.addLayer({id:"parish-points",type:"circle",source:"parish-geo",filter:["!has","point_count"],
 paint:{"circle-radius":["interpolate",["linear"],["zoom"],3,5,10,7.5,14,10.5],
-"circle-color":jurColor(),"circle-stroke-width":1.5,"circle-stroke-color":"#fff"}});
+"circle-color":["match",["get","status"],"closed","#9e9e9e",jurColor()],
+   "circle-opacity":["match",["get","status"],"closed",0.55,1],
+   "circle-stroke-width":1.5,"circle-stroke-color":"#fff"}});
 map.addLayer({id:"parish-selected",type:"circle",source:"parish-geo",filter:["==",["get","fid"],-1],
 paint:{"circle-radius":11,"circle-color":"#e0562f","circle-stroke-width":2.5,"circle-stroke-color":"#fff"}});
 
@@ -291,7 +293,7 @@ async function selectParishNear(fid){
   map.setPaintProperty("drivetime-fill","fill-opacity",0.10);
   map.setPaintProperty("any-fill","fill-opacity",0.08);
   document.getElementById("focus").style.display="block";
-  document.getElementById("focus-label").innerHTML="<strong>"+(p.title||("Parish #"+fid))+"</strong><br>"+(p.jurisdiction||"");
+  document.getElementById("focus-label").innerHTML="<strong>"+(p.title||("Parish #"+fid))+(p.status==="closed"?" (Closed)":"")+"</strong><br>"+(p.jurisdiction||"");
   try{
     const r=await fetch("iso/"+fid+".geojson");
     if(!r.ok) throw new Error(r.status);
@@ -302,7 +304,10 @@ async function selectParishNear(fid){
   }catch(err){popup.setHTML(popupHTML(p,"no drivetime data"));}
 }
 function popupHTML(p,ringsMsg){
-let h = "<div class=\"popup-title\">"+(p.title||"Unnamed parish")+"</div>";
+if(p.status==="closed" && ringsMsg && ringsMsg.indexOf("rings:")===0){
+    ringsMsg="This parish has closed; rings show its historical drivetime.<br>"+ringsMsg;
+}
+let h = "<div class=\"popup-title\">"+(p.title||"Unnamed parish")+(p.status==="closed"?" <span style=\"color:#9e9e9e\">(Closed)</span>":"")+"</div>";
 if(p.jurisdiction) h += "<div>"+p.jurisdiction+"</div>";
 const a = [p.address,p.city,p.state,p.zip].filter(Boolean).join(", ");
 if(a) h += "<div style=\"color:#444\"><a href=\"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(a)+"\" target=\"_blank\" rel=\"noopener\" style=\"color:#3949ab\">"+a+"</a></div>";
@@ -329,7 +334,7 @@ collapsePanelMobile();
 map.setPaintProperty("drivetime-fill","fill-opacity",0.10);
 map.setPaintProperty("any-fill","fill-opacity",0.08);
 document.getElementById("focus").style.display="block";
-document.getElementById("focus-label").innerHTML = "<strong>"+(p.title||("Parish #"+fid))+"</strong><br>"+(p.jurisdiction||"");
+document.getElementById("focus-label").innerHTML = "<strong>"+(p.title||("Parish #"+fid))+(p.status==="closed"?" (Closed)":"")+"</strong><br>"+(p.jurisdiction||"");
 try{
 const r = await fetch("iso/"+fid+".geojson");
 if(!r.ok) throw new Error(r.status);
@@ -364,7 +369,7 @@ const box=document.getElementById("near-list");
 let html="<div style='display:flex;justify-content:space-between;align-items:center;padding-bottom:4px;border-bottom:1px solid #ccc'><strong style='font-size:12px'>Nearest parishes</strong><span id='near-clear' style='cursor:pointer;color:#666;font-size:11px'>clear ✕</span></div>";
 ranked.forEach(r=>{
 html+="<div class='near-item' data-fid='"+r.f.properties.fid+"' style='padding:4px 0;border-top:1px solid #eee;cursor:pointer'>"
-+"<b>"+(r.f.properties.title||"Unnamed")+"</b><br>"
++"<b>"+(r.f.properties.title||"Unnamed")+"</b>"+(r.f.properties.status==="closed"?" <span style=\"color:#9e9e9e;font-weight:normal\">(Closed)</span>":"")+"<br>"
 +"<span style='color:#666;font-size:11px'>"+(r.f.properties.jurisdiction||"")+" · "+r.d.toFixed(1)+" mi</span></div>";
 });
 html+="<div style='color:#888;font-size:10px;margin-top:6px'>straight-line distance · tap a parish for its drivetime</div>";

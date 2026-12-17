@@ -1,13 +1,15 @@
-# regenerable build intermediates — never commit
-*.mbtiles
+# build machinery — stays local, has DB/container references
+rebuild_all.sh
+build.sh
+rebuild_dissolves.sql
+rebuild_*.log
+rebuild_dissolves.sql~
+
+# regenerable intermediates
 isochrones.geojson
 drivetime.geojson
 anyparish.geojson
-drivetime.geojson~
-go-pmtiles_*
+*.mbtiles
+*.geojson~
 *.tar.gz
-rebuild_orchestrator.log
 __pycache__/
-
-# committed: index.html, *.pmtiles, parishes.geojson, iso/,
-#           build.sh, rebuild_all.sh, rebuild_dissolves.sql, split_isos.py

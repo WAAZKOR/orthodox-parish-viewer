@@ -314,6 +314,7 @@ if(a) h += "<div style=\"color:#444\"><a href=\"https://www.google.com/maps/sear
 if(p.phone) h += "<div>tel: <a href=\"tel:"+String(p.phone).replace(/[^0-9+]/g,"")+"\">"+p.phone+"</a></div>";
 if(p.website) h += "<div><a href=\""+p.website+"\" target=\"_blank\" rel=\"noopener\">website</a></div>";
 h += "<div style=\"color:#888;font-size:11px\">"+ringsMsg+"</div>";
+h += "<div style=\"margin-top:6px;color:#666;font-size:10px\">Data: "+(p.sourced_from||"Assembly of Canonical Orthodox Bishops")+ " · "+((p.last_edited?("Edited "+String(p.last_edited).slice(0,10)):"Oct 2026 directory snapshot"))+"</div>";
 h += "<div style=\"margin-top:6px\"><a href=\"https://docs.google.com/forms/d/e/1FAIpQLSd5DGDUSi4LnrMOmVlWhAmZ3M-aJpxQzdbHcKE8kFegjTPJkA/viewform?usp=pp_url&entry.605809371="+Number(p.fid)+"&entry.1887535502="+encodeURIComponent(p.title||"")+"\u201d target=\"_blank\" rel=\"noopener\" style=\"font-size:11px;color:#3949ab\">\u26a0 Report an issue with this parish</a></div>";
 return h;
 }

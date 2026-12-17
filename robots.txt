@@ -2,3 +2,13 @@ User-agent: *
 Allow: /
 
 Sitemap: https://orthodoxviewer.com/sitemap.xml
+
+# Politeness rules for heavy static paths
+User-agent: GPTBot
+Disallow: /iso/
+
+User-agent: CCBot
+Disallow: /iso/
+
+User-agent: *
+Crawl-delay: 5

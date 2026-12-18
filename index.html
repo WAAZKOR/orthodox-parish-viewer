@@ -494,6 +494,17 @@ anyOn=false;
 syncUI();
 applyFilters();
 };
+/* DEEPLINK_V3 — #fid=429@lon,lat flies to that parish (in-scope version) */
+(function(){
+  var m = location.hash.match(/^#fid=(\d+)(?:@(-?[\d.]+),(-?[\d.]+))?/);
+  if (!m) return;
+  var fid = parseInt(m[1], 10);
+  function fire(){
+    try { selectParishNear(fid); console.log("[deeplink] fired fid " + fid); }
+    catch (e) { console.warn("[deeplink] selectParishNear failed:", e); }
+  }
+  if (map.loaded()) fire(); else map.once("load", fire);
+})();
 console.log("[pf] READY");
 });
 
